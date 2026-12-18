@@ -19,9 +19,13 @@ struct RowMat {
   RowMat(const NumericMatrix& M) : n(M.nrow()), d(M.ncol()), v((size_t)M.nrow() * M.ncol()) {
     for (int i = 0; i < n; ++i) for (int j = 0; j < d; ++j) v[(size_t)i * d + j] = M(i, j);
   }
+  // No columns (d = 0, an empty constraint set): every pair is at distance 0.
+  // The rows are reached through v.data(), never through v[], which must not
+  // be indexed when v is empty.
   inline double dist(int i, int j) const {
+    if (d == 0) return 0.0;
     double m = 0.0;
-    const double* a = &v[(size_t)i * d]; const double* b = &v[(size_t)j * d];
+    const double* a = v.data() + (size_t)i * d; const double* b = v.data() + (size_t)j * d;
     for (int k = 0; k < d; ++k) { double t = std::fabs(a[k] - b[k]); if (t > m) m = t; }
     return m;
   }
@@ -224,14 +228,15 @@ NumericVector markov_local_p_cpp(NumericMatrix S, IntegerMatrix idx, IntegerVect
 NumericMatrix knn_dist_cpp(NumericMatrix M, int kmax) {
   RowMat m(M); const int n = m.n, d = m.d;
   if (kmax > n - 1) kmax = n - 1;
-  NumericMatrix out(n, kmax);
+  NumericMatrix out(n, kmax);                       // zero-filled: all distances are 0 when d = 0
+  if (d == 0) return out;
   std::vector<double> row(n);
   for (int i = 0; i < n; ++i) {
     int cnt = 0;
-    const double* a = &m.v[(size_t)i * d];
+    const double* a = m.v.data() + (size_t)i * d;
     for (int j = 0; j < n; ++j) {
       if (j == i) continue;
-      const double* b = &m.v[(size_t)j * d]; double s = 0.0;
+      const double* b = m.v.data() + (size_t)j * d; double s = 0.0;
       for (int l = 0; l < d; ++l) { double t = a[l] - b[l]; s += t * t; }
       row[cnt++] = std::sqrt(s);
     }

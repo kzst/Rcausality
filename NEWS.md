@@ -78,6 +78,15 @@ links.
   history of the statistic does not make the test informative. For
   `"rf_granger"` the warning names `lag = 1`, with which the forest
   conditions on one past value. No result changes.
+* **Undefined behaviour in the compiled code.** With no conditions on the
+  past (the first step of `df_variance()` and of `"df"`), the max-norm
+  distance of the C++ kernels took the address of the first element of an
+  empty vector, which the undefined-behaviour sanitizer reports (CRAN's
+  checks with ASAN and UBSAN on macOS). The distance of an empty set of
+  conditions is now zero without touching the vector, and the rows are
+  reached through the vector's data pointer; the Euclidean neighbour
+  distances of `dimensional_causality()` get the same guard. No result
+  changes.
 
 # Rcausality 0.0.12
 

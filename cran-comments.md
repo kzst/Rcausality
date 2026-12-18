@@ -1,9 +1,27 @@
-## Rcausality 0.0.13 -- an update with two bug fixes and an option
+## Rcausality 0.0.13 -- correction of the issue reported on 2026-12-18
 
-We are sorry for an update so soon after 0.0.12 (submitted on 2026-11-21).
-While checking the simulations of the paper that accompanies the package we
-found two errors in documented options, and we would rather not leave them
-to the users:
+This version corrects the problem that the M1-SAN check (ASAN and UBSAN on
+macOS) found in 0.0.12, reported by Prof. Ripley on 2026-12-18:
+
+    knn.cpp:24: runtime error: reference binding to null pointer of type
+    'const value_type' (in RowMat::dist, called from cond_var_radius_cpp)
+
+With no conditions on the past (the first step of `df_variance()` and of the
+method `"df"`, a constraint matrix with no columns), the max-norm distance of
+`src/knn.cpp` took `&v[0]` of an empty `std::vector`. The distance of an
+empty set of conditions is now zero without indexing the vector, and the
+rows are reached through `v.data()`; the Euclidean neighbour distances
+(`knn_dist_cpp()`) get the same guard. No result changes: the 73 results of
+all methods (classical and Bayesian, with and without a link) and of
+`df_variance()`, `dimensional_causality()` and `corr_dim()` are identical
+before and after the correction.
+
+We reproduced the report on Linux (g++ 13.3 with `-fsanitize=undefined`,
+the example of `df_variance()` and the tests). With the correction,
+`R CMD check` of a build with `-fsanitize=undefined` gives no sanitizer
+report in the examples, the tests or the vignettes.
+
+The version also contains the changes prepared since 0.0.12 (see NEWS.md):
 
 * `rcausality(..., bayes = TRUE, prior = "minnesota", lag = "first")`
   stopped with an error (`invalid 'nrow' value`).
@@ -12,26 +30,23 @@ to the users:
   a link), so that it could declare links that the test rates with p = 1.
 
 Both are corrected, with tests (`tests/testthat/test-fixes-0.0.13.R`). The
-same check showed that the method `"df"` rarely finds the hidden common
-driver of the example system of its own source paper with its estimator of
-the conditional variance (windows of nearest neighbours, which cannot
-resolve small conditional variances). The update adds the estimator with
-which that paper computes the example (the Gaussian conditional variance)
-and a search for the smallest number of conditions, as options; the
-default results do not change (tests in
-`tests/testthat/test-df-estimator.R`). Apart from these, only the
-documentation of `lag` (the largest lag order of the regression methods),
-the wording of a warning and the README change; see NEWS.md.
+method `"df"` gains, as options, the estimator of the conditional variance
+with which its source paper computes its example (the Gaussian conditional
+variance) and a search for the smallest number of conditions; the default
+results do not change (tests in `tests/testthat/test-df-estimator.R`).
+Apart from these, only the documentation of `lag`, the wording of two
+warnings and the README change.
 
-Local check (Ubuntu 24.04, R 4.3.3, two cores), `R CMD check --as-cran`:
-0 errors. As for 0.0.12, the two warnings and four of the six notes come
-from the check machine (locale `en_US.UTF-8` not available, missing
-`inconsolata.sty` for the PDF manual and the `.tex` file it leaves behind,
-no `tidy`, system clock not verifiable, a compiler flag); the fifth is the
-installed size (5.1 Mb, of which the compiled code 2.0 Mb and the four
-vignettes 1.5 Mb), the sixth the "New submission" note of the incoming
-feasibility check. Run times: examples 14 s (with `--run-donttest` 44 s),
-tests 44 s, re-building of the vignettes 44 s.
+Local check (Ubuntu 24.04, R 4.3.3, g++ 13.3, two cores), `R CMD check
+--as-cran`: 0 errors. The incoming-feasibility note reports the days since
+the last update (this version is the correction requested on 2026-12-18).
+The two warnings and four notes come from the check machine (locale
+`en_US.UTF-8` not available, missing `inconsolata.sty` for the PDF manual
+and the `.tex` file it leaves behind, no `tidy`, system clock not
+verifiable, a compiler flag); one note is the installed size (5.1 Mb, of
+which the compiled code 2.0 Mb and the four vignettes 1.5 Mb). Run times:
+examples with `--run-donttest` 33 s, tests 33 s, re-building of the
+vignettes 34 s.
 
 ## Rcausality 0.0.12 -- resubmission after the review of 2026-11-14
 
