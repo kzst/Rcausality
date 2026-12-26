@@ -16,7 +16,8 @@ surrogate_bf(
   credible = 0.95,
   seed = NULL,
   effect_scale = c("local", "unit"),
-  n_eff = NULL
+  n_eff = NULL,
+  censor = NULL
 )
 }
 \arguments{
@@ -49,6 +50,16 @@ local scale the test is most sensitive, but the evidence it can give for
 distribution, whatever the length of the series); with the unit scale
 the Bayes factor in favour of \code{H0} grows like \code{sqrt(n_eff)} when \code{H0}
 holds, as for the BIC, at the price of a later detection of weak effects.}
+
+\item{censor}{optional value of the statistic at or below which (above
+which, for \code{alternative = "less"}) the method does not count it as an
+effect, as for a gain that must be positive. A statistic on that side
+enters only as the event "\code{T} at or below \code{censor}", and the Bayes factor
+is \code{P1(event) / P0(event)} with \code{P1} the probability of the event under
+the shifted null, averaged over the effect prior: the Bayes factor of the
+statistic censored at the condition. With a one-sided prior it is at most
+1, so that such a statistic never counts as evidence of an effect; a
+statistic beyond \code{censor} gets the Bayes factor without censoring.}
 }
 \value{
 An object of class \code{surrogate_bf}: \code{bf10}, \code{post_prob},
@@ -60,7 +71,8 @@ statistic lies outside the range of the surrogate statistics, where the
 density of the null distribution is the normal tail and not an estimate
 from them), \code{bound} (the Bayes factor at the most extreme surrogate
 statistic on the side of the observed one: with \code{extrapolated = TRUE}
-the surrogates support \code{bf10 > bound} and no more; \code{NA} otherwise), and
+the surrogates support \code{bf10 > bound} and no more; \code{NA} otherwise),
+\code{censored} (\code{TRUE} when the statistic was censored at \code{censor}), and
 \code{settings}. Method: \code{print}, which shows an extrapolated Bayes factor as
 the bound.
 }

@@ -19,7 +19,9 @@ between 10 and 30, "very strong" between 30 and 100 and "decisive" above
 100, for \code{H1} when \code{BF10 > 1} and against it (with the reciprocal limits)
 when \code{BF10 < 1}. On the scale of Kass and Raftery (1995) values between 3
 and 20 are "positive", between 20 and 150 "strong" and above 150 "very
-strong" evidence.
+strong" evidence. Evidence "against" is evidence against a link of the
+size that the prior of the effect describes, not against every link: a
+weak link often gives such values.
 }
 \examples{
 # BF10 < 1 favours H0, BF10 > 1 favours H1; the labels change at 3, 10, 30 and 100

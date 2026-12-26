@@ -220,6 +220,14 @@ print.dfe_model <- function(x, ...) {
 #' features (see [dfe_train()]) and returns the class scores of the random
 #' forest for the five causal classes.
 #'
+#' The scores are the class probabilities of a probability forest. They are
+#' not calibrated posterior probabilities: the forest is trained on binary
+#' Markov chains of short memory ([sim_markov_pair()]), and outside that
+#' domain (binarised autoregressions, for instance) it can give high scores
+#' to a wrong class. The Bayesian variant of `rcausality(method = "dfe")`
+#' reweights them by the prior over the cases, which gives an evidence score
+#' and not a posterior probability.
+#'
 #' @param x,y numeric vectors.
 #' @param model a `dfe_model` from [dfe_train()]; `NULL` uses (and trains if
 #'   necessary) the session's default model.

@@ -18,7 +18,9 @@ Causality analysis for time series and panel data in R: one interface,
 
 Every method returns the same result object, has a **Bayesian variant**
 (`bayes = TRUE`, with the priors and decision rules set in
-`bayes_control()`), and is available for **panel data** (`id = `; units,
+`bayes_control()`; a Bayes factor of the data for the regressions, a Bayes
+factor of the test statistic for the surrogate methods, an evidence score
+for `"markov"` and `"dfe"`, and the result says which), and is available for **panel data** (`id = `; units,
 group and pooled level) and for the **causal drivers of one explained
 variable** (`target = `). Further tools compare and benchmark the methods,
 run placebo, time-reversal and robustness analyses, and build forecasts from

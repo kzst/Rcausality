@@ -514,9 +514,12 @@ plot.granger_spectral <- function(x, main = NULL, ...) {
 # minimum over the orders, a valid p value of "no link at any order".  For
 # Bayes-factor decisions: the first order with BF10 above the threshold
 # (otherwise the order with the largest Bayes factor); the reported Bayes
-# factor is the average over the orders, i.e. the Bayes factor of "a link at
-# one of the scanned orders" with equal prior weights (the Bayesian
-# counterpart of the Bonferroni correction).
+# factor is the average over the orders.  With the Bayes factors of
+# .scan_bf_common() (one sample and one null model for all orders) the
+# average is the Bayes factor of "a link at one of the scanned orders" with
+# equal prior weights (the Bayesian counterpart of the Bonferroni
+# correction); the panels average Bayes factors computed on the sample of
+# each order, an evidence score.
 .first_lag <- function(lags, p, bf, alpha, bf_threshold, by_bf = FALSE) {
   ok <- is.finite(p); nl <- max(1L, sum(ok))
   p_min <- if (any(ok)) min(1, min(p[ok]) * nl) else NA_real_
@@ -530,6 +533,72 @@ plot.granger_spectral <- function(x, main = NULL, ...) {
   list(lag = l, p_value = p_min, bf10 = if (any(is.finite(bf))) mean(bf[is.finite(bf)]) else NA_real_, n_orders = nl)
 }
 
+# Bayes factors of the orders 1..L of a lag scan on ONE design.  The regression of order l, run alone, uses the time
+# points after max(l, own) and the lags 1..l of the controls, so that the orders differ in their data and in their
+# null model, and the average of their Bayes factors is not a Bayes factor.  Here every order uses the time points
+# Q + 1..n, Q = max(L + d_max, own), and the null model "no link": the own lags 1..Q of the effect, the lags
+# 1..L + d_max of the controls and, for Toda-Yamamoto, the augmenting lags L + 1..L + d_max of the cause.  The
+# alternative of order l adds the lags 1..l of the cause, with the prior of the method for their coefficients.  All
+# orders then share the data and the null model, and the average of their Bayes factors is the Bayes factor of
+# "a link at one of the orders 1..L" (equal prior weights on the orders) against "no link at any of them".
+# `prior`: "bic", "g", "hyper_g" (closed forms of .granger_pair()), or "normal", "spike_slab", "minnesota" (the
+# priors of bayes_granger(), whose marginal likelihoods are closed forms as well; `control` = their bayes_control()).
+.scan_bf_common <- function(effect, cause, controls = NULL, L, own = 0L, d_max = 0L, prior = "bic", prior_par = NULL,
+                            control = NULL, prior_prob = 0.5) {
+  L <- max(1L, as.integer(L)); d_max <- max(0L, as.integer(d_max)); n <- length(effect)
+  Lc <- L + d_max; Q <- max(Lc, as.integer(own), na.rm = TRUE); N <- n - Q
+  if (N < 3L) return(rep(NA_real_, L))
+  sampler <- prior %in% c("normal", "spike_slab", "minnesota")
+  tr <- if (sampler) .std else as.numeric                 # (the priors of bayes_granger() work on standardised series)
+  ys <- tr(effect); xs <- tr(cause)
+  cs <- if (is.null(controls)) NULL else apply(as.matrix(controls), 2, tr)
+  own_m <- .lagmat(ys, Q)
+  cz <- if (is.null(cs)) NULL else do.call(cbind, lapply(seq_len(ncol(cs)), function(j) .lags_upto(cs[, j], Lc, Q)))
+  xc <- .lags_upto(xs, Lc, Q)
+  aug <- if (d_max > 0L) xc[, L + seq_len(d_max), drop = FALSE] else NULL
+  yd <- ys[(Q + 1):n]
+  if (prior == "minnesota") {
+    yd <- yd - control$own_mean * own_m[, 1]
+    ds <- c(seq_len(Q)^(-2 * control$decay) / .ar_scale(ys, Q)^2,
+            if (!is.null(cs)) unlist(lapply(seq_len(ncol(cs)), function(j) control$cross^2 * seq_len(Lc)^(-2 * control$decay) /
+                                                                         .ar_scale(cs[, j], Lc)^2)))
+    return(vapply(seq_len(L), function(l) {
+      Xc <- xc[, seq_len(l), drop = FALSE]; colnames(Xc) <- paste0("lag", seq_len(l))
+      dc <- control$cross^2 * seq_len(l)^(-2 * control$decay) / .ar_scale(xs, l)^2
+      tryCatch(.minnesota_core(yd, matrix(1, N, 1L), cbind(own_m, cz), ds, Xc, dc, control, prior_prob, draws = FALSE)$bf10,
+               error = function(e) NA_real_)
+    }, 0))
+  }
+  if (sampler) {
+    # the base model of .bayes_reg_core(): intercept, own lags and lags of the controls with flat priors, projected out
+    X0 <- cbind(1, own_m, cz, aug); q0 <- qr(X0); nu0 <- N - q0$rank
+    if (nu0 < 2L) return(rep(NA_real_, L))
+    yp <- qr.resid(q0, yd); Xp <- qr.resid(q0, xc[, seq_len(L), drop = FALSE])
+    tau2 <- control$scale^2; pin <- control$inclusion_prob
+    ml <- function(cols) .log_ml_nig(yp, Xp[, cols, drop = FALSE], rep(tau2, length(cols)), 0.01, 0.01, n = nu0)
+    ml0 <- ml(integer(0))
+    return(vapply(seq_len(L), function(l) {
+      if (prior == "normal") return(exp(max(min(ml(seq_len(l)) - ml0, 700), -700)))
+      if (l > 12L) {                                     # (more lags than can be enumerated: the Gibbs sampler)
+        Xc <- xc[, seq_len(l), drop = FALSE]; colnames(Xc) <- paste0("lag", seq_len(l))
+        return(tryCatch(.bayes_reg_core(yd, X0, NULL, Xc, control, prior_prob)$bf10, error = function(e) NA_real_))
+      }
+      G <- as.matrix(expand.grid(rep(list(c(FALSE, TRUE)), l)))
+      lw <- apply(G, 1, function(g) ml(which(g))) + rowSums(G) * log(pin) + (l - rowSums(G)) * log(1 - pin)
+      w <- exp(lw - max(lw)); w <- w / sum(w); p_none <- w[1L]; prior_none <- (1 - pin)^l
+      min(1e300, ((1 - p_none) / max(p_none, 1e-300)) / ((1 - prior_none) / prior_none))
+    }, 0))
+  }
+  Xr <- cbind(own_m, cz, aug); rss_r <- .rss(yd, Xr); rss_0 <- sum((yd - mean(yd))^2)
+  vapply(seq_len(L), function(l) {
+    Xu <- cbind(Xr, xc[, seq_len(l), drop = FALSE]); rss_u <- .rss(yd, Xu)
+    if (N - ncol(Xu) - 1L < 1L || rss_u <= 0) return(NA_real_)
+    lbf <- if (prior == "bic") (N * log(rss_r / rss_u) - l * log(N)) / 2 else
+      .log_bf_nested(N, k_r = ncol(Xr), k_u = ncol(Xu), R2_r = 1 - rss_r / rss_0, R2_u = 1 - rss_u / rss_0, prior = prior, par = prior_par)
+    exp(max(min(lbf, 700), -700))
+  }, 0)
+}
+
 .ty_pair_fun <- function(fixed_lag, max_lag, lag_criterion, d_max, prior, first = FALSE, alpha = 0.05, prior_par = NULL,
                          vcov = "classical") {
   function(effect, cause, ctrl, cores = 1L) {
@@ -540,7 +609,8 @@ plot.granger_spectral <- function(x, main = NULL, ...) {
     scan <- lapply(lags, function(l) .ty_pair(effect, cause, ctrl, l, d_max, prior, prior_par, vcov, own = q))
     bl <- data.frame(lag = lags, statistic = vapply(scan, `[[`, 0, "statistic"), p = vapply(scan, `[[`, 0, "p_value"))
     if (first) {
-      fs <- .first_lag(lags, bl$p, vapply(scan, `[[`, 0, "bf10"), alpha, 3)
+      bfc <- .scan_bf_common(effect, cause, ctrl, L = max(lags), own = q, d_max = d_max, prior = prior, prior_par = prior_par)
+      fs <- .first_lag(lags, bl$p, bfc, alpha, 3)
       p <- fs$lag; g <- scan[[match(p, lags)]]; g$p_value <- fs$p_value; g$bf10 <- fs$bf10
     } else {
       p <- if (is.null(fixed_lag)) select_lag(inv, max_lag, lag_criterion) else fixed_lag

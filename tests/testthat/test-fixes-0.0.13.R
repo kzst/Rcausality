@@ -34,6 +34,8 @@ test_that("the Bayesian decision of the df method keeps its side condition (a po
   r$null[[k[2]]]$statistic <- r$pairs$statistic[2] <- 0.05     # a fall
   out <- suppressWarnings(Rcausality:::.bayes_postprocess(r, bayes_control(), prior_prob = 0.5, bf_threshold = 3,
                                                           prob_threshold = 0.5))
-  expect_gt(out$pairs$bf10[1], 3); expect_gt(out$pairs$bf10[2], 3)
+  # (since 0.0.14 the Bayes factor of a statistic that is not positive is that of the statistic censored at zero, at
+  # most 1; before, it was above 3 here and only the decision applied the condition)
+  expect_lte(out$pairs$bf10[1], 1); expect_gt(out$pairs$bf10[2], 3)
   expect_false(out$pairs$significant[1]); expect_true(out$pairs$significant[2])
 })

@@ -30,7 +30,8 @@ when both levels are available, otherwise the available one). With
 \code{"both"} a link is declared when either level shows it: the smaller of
 the two p values, doubled (a Bonferroni correction over the two tests),
 or -- for Bayes-factor decisions -- the average of the two Bayes
-factors. The two levels are sensitive to different alternatives: the
+factors, an evidence score and not a Bayes factor, because the two
+levels rest on different models of the panel. The two levels are sensitive to different alternatives: the
 pooled test to an effect that has the same direction in most units, the
 group test to an effect in some of the units, of any sign. The group
 test adds the unit statistics and with them any excess that the unit

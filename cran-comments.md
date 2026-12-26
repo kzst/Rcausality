@@ -1,3 +1,36 @@
+## Rcausality 0.0.14
+
+This version follows 0.0.13 (published on 2026-12-19) closely, for two
+reasons:
+
+* The check of R-devel on Fedora (clang) reports for 0.0.13 "Please ensure
+  forceSymbols = TRUE in dynlib 'Rcausality'". The compiled routines are
+  called only through their registered symbols; `src/init.cpp` now calls
+  `R_forceSymbols(dll, TRUE)` in an initialisation hook of the Rcpp
+  registration (`[[Rcpp::init]]`), so that `R_init_Rcausality()`, which
+  `Rcpp::compileAttributes()` generates, turns the lookup by name off. A
+  call by name is now refused.
+* An internal review of the Bayesian variants found that two reported
+  Bayes factors did not mean what the documentation said: the Bayes factor
+  of the first significant lag order (`lag = "first"`) averaged Bayes
+  factors that were computed on different samples, and the Bayes factor of
+  `"df"` and `"rf_granger"` ignored the condition that their statistic be
+  positive. Both are corrected (see NEWS.md), every Bayesian result now
+  states which kind of quantity it holds, and the help pages are more
+  precise. The frequentist results do not change. The one change of the
+  interface is a new optional argument of `surrogate_bf()` (`censor`).
+
+Local check (Ubuntu 24.04, R 4.3.3, g++ 13.3, two cores), `R CMD check
+--as-cran`: 0 errors. The two warnings and five of the six notes come from
+the check machine (locale `en_US.UTF-8` not available, missing
+`inconsolata.sty` for the PDF manual and the `.tex` file it leaves behind,
+'reticulate' and 'V8' not installed, system clock not verifiable, a
+compiler flag); one note is the installed size (5.2 Mb, of which the
+compiled code 2.1 Mb and the four vignettes 1.5 Mb). Run times: examples
+11 s, with `--run-donttest` 39 s, tests 39 s, re-building of the vignettes
+38 s. On CRAN the incoming-feasibility check will report the days since the
+last update (see above).
+
 ## Rcausality 0.0.13 -- correction of the issue reported on 2026-12-18
 
 This version corrects the problem that the M1-SAN check (ASAN and UBSAN on

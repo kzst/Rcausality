@@ -1,3 +1,69 @@
+# Rcausality 0.0.14
+
+Corrections of the Bayesian variants after an internal review: the Bayes
+factor of the first significant lag order is now a Bayes factor in the
+strict sense, the reported Bayes factor of `"df"` and `"rf_granger"`
+respects their side condition, and every Bayesian result says what kind of
+quantity it holds. The frequentist results and the decisions of the
+surrogate methods do not change. The registration of the compiled routines
+answers a new check of R-devel.
+
+* **The Bayes factor of `lag = "first"`.** The rule scans the orders
+  `1..max_lag`, and its Bayes factor is the average of the Bayes factors of
+  the orders, the Bayes factor of "a link at one of the orders" with equal
+  prior weights. That reading needs the orders to share their data and
+  their null model, which they did not: the regression of each order used
+  the time points after that order and the lags of the controls up to that
+  order. All orders now use one sample (the time points after the largest
+  order) and one null model (the own lags of the effect and the lags of the
+  controls up to the largest order; for `"toda_yamamoto"` also the
+  augmenting lags of the cause), so that the average is that Bayes factor.
+  The order that a Bayes-factor decision selects is the first one whose
+  Bayes factor on this design passes the threshold. The p values of the
+  scan do not change. With the priors of the sampler (`"spike_slab"`,
+  `"normal"`, `"minnesota"`), whose marginal likelihoods are closed forms
+  as well, the reported Bayes factor is now the same average instead of
+  the Bayes factor of the selected order divided by the number of orders.
+  In panels the average is still taken over the Bayes factors of the
+  orders on their own samples; the output calls it an evidence score.
+* **Side conditions in the Bayes factor.** `"df"` and `"rf_granger"` count
+  their statistic only when it is positive (a fall of the conditional
+  variance, an improvement of the prediction). Their decisions applied the
+  condition, but the reported Bayes factor did not, so that a statistic
+  that is not positive could show strong evidence of a link when its
+  replicates lay further below it, as in strongly persistent series. The
+  Bayes factor is now that of the statistic censored at zero
+  (`surrogate_bf(..., censor = 0)`, a new argument): for a statistic that is
+  not positive it is the ratio of the probabilities of "a statistic at or
+  below zero" under the link and under no link, at most 1 with the default
+  one-sided prior. Positive statistics keep their Bayes factor, and the
+  decisions do not change. The conditions of `"ccm"` (convergence),
+  `"hirata"` and `"ccdh"` (their indices) concern other quantities than the
+  tested statistic and remain conditions of the decision only.
+* **What the Bayesian quantity is.** The result of a Bayesian analysis says
+  which construction it holds: `settings$bf_quantity`, the column
+  `quantity` of `$bayes`, and a line of `print()` and `summary()`. A
+  *Bayes factor* of the data (the regressions; `"pcmci"` and `"dc"` under a
+  normal approximation), a *Bayes factor of the statistic* (the surrogate
+  methods: it conditions on the test statistic and assumes that a link
+  shifts its null distribution), or an *evidence score* (`"markov"`, whose
+  six tests are combined as if they were independent; `"dfe"`, whose
+  class probabilities are not calibrated posterior probabilities). The
+  decision of a panel by both levels, the average of the group and the
+  pooled Bayes factor, is described as an evidence score as well.
+* **Native routines.** The compiled routines are called only through their
+  registered symbols, and the package now says so to R
+  (`R_forceSymbols()`, in an initialisation hook of the Rcpp
+  registration, `src/init.cpp`): the check of R-devel on CRAN reported
+  "Please ensure forceSymbols = TRUE in dynlib 'Rcausality'" for 0.0.13.
+* **Documentation.** The help pages state that the Bayes factor of the
+  hyper-g prior cannot fall below `(a - 2) / (p + a - 2)` for `p` lags of
+  the cause (`1 / (p + 1)` with the default `a = 3`), that a Bayes factor
+  below 1/3 is evidence against a link of the size that the prior
+  describes and not against every link, and that the class scores of
+  `dfe_classify()` are not calibrated outside the training domain of the
+  forest.
+
 # Rcausality 0.0.13
 
 Two corrections of the Bayesian variants and a second estimator for the

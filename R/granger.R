@@ -91,7 +91,9 @@
 #' 100, for `H1` when `BF10 > 1` and against it (with the reciprocal limits)
 #' when `BF10 < 1`. On the scale of Kass and Raftery (1995) values between 3
 #' and 20 are "positive", between 20 and 150 "strong" and above 150 "very
-#' strong" evidence.
+#' strong" evidence. Evidence "against" is evidence against a link of the
+#' size that the prior of the effect describes, not against every link: a
+#' weak link often gives such values.
 #'
 #' @param bf numeric vector of Bayes factors (BF10).
 #' @return Factor of evidence labels.

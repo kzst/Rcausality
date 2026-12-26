@@ -33,6 +33,15 @@ Binarises \code{x} and \code{y} at their means, computes the conditional-entropy
 features (see \code{\link[=dfe_train]{dfe_train()}}) and returns the class scores of the random
 forest for the five causal classes.
 }
+\details{
+The scores are the class probabilities of a probability forest. They are
+not calibrated posterior probabilities: the forest is trained on binary
+Markov chains of short memory (\code{\link[=sim_markov_pair]{sim_markov_pair()}}), and outside that
+domain (binarised autoregressions, for instance) it can give high scores
+to a wrong class. The Bayesian variant of \code{rcausality(method = "dfe")}
+reweights them by the prior over the cases, which gives an evidence score
+and not a posterior probability.
+}
 \examples{
 \donttest{
 # train a small forest, then classify a pair where x drives y: the class

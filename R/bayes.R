@@ -33,7 +33,11 @@
 #'   (block comparison: all cause lags with the normal slab against none),
 #'   `"g"` (Zellner g-prior, `g = scale * n` when `scale` is given, else
 #'   `g = n`), `"hyper_g"` (Liang et al. 2008, parameter `hyper_a`) or
-#'   `"bic"` (Schwarz approximation).
+#'   `"bic"` (Schwarz approximation). The Bayes factor of the hyper-g prior
+#'   cannot fall below `(a - 2) / (p + a - 2)` for `p` lags of the cause
+#'   (`1 / (p + 1)` with `a = 3`), however clearly the data show no link, so
+#'   that its evidence against a link stays weak; the g prior and the BIC
+#'   have no such bound.
 #' @param effect_prior prior of the standardised effect size `delta / sd0`
 #'   of the surrogate family (`sd0` = standard deviation of the surrogate
 #'   statistics): `"half_cauchy"` (default; heavy tails make the Bayes
@@ -219,6 +223,15 @@ print.bayes_control <- function(x, ...) {
 #'   distribution, whatever the length of the series); with the unit scale
 #'   the Bayes factor in favour of `H0` grows like `sqrt(n_eff)` when `H0`
 #'   holds, as for the BIC, at the price of a later detection of weak effects.
+#' @param censor optional value of the statistic at or below which (above
+#'   which, for `alternative = "less"`) the method does not count it as an
+#'   effect, as for a gain that must be positive. A statistic on that side
+#'   enters only as the event "`T` at or below `censor`", and the Bayes factor
+#'   is `P1(event) / P0(event)` with `P1` the probability of the event under
+#'   the shifted null, averaged over the effect prior: the Bayes factor of the
+#'   statistic censored at the condition. With a one-sided prior it is at most
+#'   1, so that such a statistic never counts as evidence of an effect; a
+#'   statistic beyond `censor` gets the Bayes factor without censoring.
 #' @return An object of class `surrogate_bf`: `bf10`, `post_prob`,
 #'   `effect` (posterior mean and credible interval of the effect under `H1`,
 #'   in the units of the statistic), `z` (the statistic in surrogate standard
@@ -228,7 +241,8 @@ print.bayes_control <- function(x, ...) {
 #'   density of the null distribution is the normal tail and not an estimate
 #'   from them), `bound` (the Bayes factor at the most extreme surrogate
 #'   statistic on the side of the observed one: with `extrapolated = TRUE`
-#'   the surrogates support `bf10 > bound` and no more; `NA` otherwise), and
+#'   the surrogates support `bf10 > bound` and no more; `NA` otherwise),
+#'   `censored` (`TRUE` when the statistic was censored at `censor`), and
 #'   `settings`. Method: `print`, which shows an extrapolated Bayes factor as
 #'   the bound.
 #' @references
@@ -252,7 +266,7 @@ print.bayes_control <- function(x, ...) {
 surrogate_bf <- function(statistic, null, alternative = c("greater", "less", "two.sided"),
                          effect_prior = c("half_cauchy", "half_normal", "normal", "cauchy"), scale = 1,
                          null_model = c("kde", "normal"), prior_prob = 0.5, n_draws = 4000L, credible = 0.95,
-                         seed = NULL, effect_scale = c("local", "unit"), n_eff = NULL) {
+                         seed = NULL, effect_scale = c("local", "unit"), n_eff = NULL, censor = NULL) {
   alternative <- match.arg(alternative); effect_prior <- match.arg(effect_prior); null_model <- match.arg(null_model)
   effect_scale <- match.arg(effect_scale)
   if (effect_scale == "unit" && (is.null(n_eff) || !is.finite(n_eff) || n_eff < 1))
@@ -291,6 +305,40 @@ surrogate_bf <- function(statistic, null, alternative = c("greater", "less", "tw
                                       else kde(u), 0)
   }
   f0T <- f0(T)
+  # A statistic that the method does not count as an effect (a side condition of the method, such as a positive gain):
+  # with `censor` the observation is the event "T at or below censor" (alternative "greater"; "at or above" for
+  # "less"), and the Bayes factor is P1(event) / P0(event) with P1 = E_delta[P0(event shifted by delta)].  This is the
+  # Bayes factor of the statistic censored at the condition; with a one-sided prior it is at most 1, because the
+  # effect moves the statistic away from the event, so that such a statistic never counts as evidence of an effect.
+  if (!is.null(censor) && sgn != 0 && is.finite(censor) && sgn * (T - censor) <= 0) {
+    lpn <- function(v, up) stats::pnorm(v, m0, s0, lower.tail = !up, log.p = TRUE)
+    # log probability of the event under the null, for the event "below v" (up = FALSE) or "above v" (up = TRUE)
+    lp0 <- if (null_model == "normal") function(v) lpn(v, sgn < 0) else {
+      bw <- stats::bw.nrd0(draws); lo_d <- min(draws); hi_d <- max(draws); up <- sgn < 0
+      Fk <- function(u) mean(stats::pnorm(u, draws, bw, lower.tail = !up))
+      near <- if (up) hi_d else lo_d; far <- if (up) lo_d else hi_d          # the tail of the event, and the other one
+      function(v) vapply(v, function(u) {
+        if ((!up && u < near) || (up && u > near)) log(Fk(near)) + lpn(u, up) - lpn(near, up)
+        else if ((!up && u > far) || (up && u < far)) log1p(-(1 - Fk(far)) * exp(lpn(u, !up) - lpn(far, !up)))
+        else log(max(Fk(u), 1e-300))
+      }, 0)
+    }
+    rprior_c <- function(k) switch(effect_prior,
+      half_normal = abs(stats::rnorm(k, 0, tau)) * sgn, normal = stats::rnorm(k, 0, tau),
+      half_cauchy = abs(stats::rcauchy(k, 0, tau)) * sgn, cauchy = stats::rcauchy(k, 0, tau))
+    dd <- rprior_c(n_draws); l1 <- lp0(censor - dd); l0 <- lp0(censor)
+    lbf <- .logsumexp(l1) - log(length(dd)) - l0
+    bf <- if (is.finite(lbf)) exp(max(min(lbf, log(1e12)), -700)) else 1
+    post <- bf * prior_prob / (bf * prior_prob + 1 - prior_prob)
+    w <- exp(l1 - max(l1)); ws <- w / sum(w); o <- order(dd); cw <- cumsum(ws[o]); q <- function(p) dd[o][which(cw >= p)[1]]
+    eff <- c(mean = sum(ws * dd), lower = q((1 - credible) / 2), upper = q(1 - (1 - credible) / 2))
+    return(structure(list(bf10 = bf, post_prob = post, effect = eff, z = (T - m0) / s0, statistic = T, null_mean = m0, null_sd = s0,
+                          extrapolated = FALSE, bound = NA_real_, censored = TRUE,
+                          settings = list(alternative = alternative, effect_prior = effect_prior, scale = scale, null_model = null_model,
+                                          effect_scale = effect_scale, n_eff = n_eff, censor = censor,
+                                          n_surr = length(draws), n_draws = n_draws, prior_prob = prior_prob, credible = credible)),
+                     class = "surrogate_bf"))
+  }
   # H1 density: closed form for the normal null with the half-normal / normal prior
   if (null_model == "normal" && effect_prior %in% c("half_normal", "normal")) {
     sd1 <- sqrt(s0^2 + tau^2)
@@ -338,7 +386,7 @@ surrogate_bf <- function(statistic, null, alternative = c("greater", "less", "tw
     .rng_put(st)
   }
   structure(list(bf10 = bf, post_prob = post, effect = eff, z = (T - m0) / s0, statistic = T, null_mean = m0, null_sd = s0,
-                 extrapolated = extrapolated, bound = bound,
+                 extrapolated = extrapolated, bound = bound, censored = FALSE,
                  settings = list(alternative = alternative, effect_prior = effect_prior, scale = scale, null_model = null_model,
                                  effect_scale = effect_scale, n_eff = n_eff,
                                  n_surr = length(draws), n_draws = n_draws, prior_prob = prior_prob, credible = credible)),
@@ -352,6 +400,9 @@ print.surrogate_bf <- function(x, digits = 3, ...) {
   .out(sprintf("  statistic %s = %.3f surrogate sd from the null mean (%s surrogates, %s null, %s prior of scale %g, %s)\n",
               formatC(x$statistic, digits = digits, format = "g"), x$z, if (is.null(s$n_surr)) "-" else s$n_surr,
               s$null_model, s$effect_prior, s$scale, s$alternative))
+  if (isTRUE(x$censored))
+    .out(sprintf("  the statistic lies on the side of %s that the method does not count as an effect: Bayes factor of the censored statistic\n",
+                 formatC(s$censor, digits = digits, format = "g")))
   if (isTRUE(x$extrapolated) && is.finite(x$bound)) {
     .out(sprintf("  BF10 > %s (evidence: at least \"%s\" an effect). The statistic lies outside the range of the %s surrogates,\n",
                  .fmt_bf(x$bound), as.character(bf_evidence(x$bound)), if (is.null(s$n_surr)) "" else s$n_surr))
@@ -731,13 +782,19 @@ print.bayes_granger <- function(x, digits = 3, ...) {
         rows[[length(rows) + 1L]] <- bf_row(key[j], 1, prior_prob, na3, "not tested (cause determined by the conditioning past)")
         next
       }
+      # the random-forest test and the df method count a positive statistic only (an improvement of the prediction, a
+      # fall of the conditional variance): their Bayes factor is that of the statistic censored at zero, so that a
+      # statistic that is not positive never counts as evidence of a link (surrogate_bf(censor = 0))
+      cen <- if (s$method %in% c("rf_granger", "df")) 0 else NULL
       b <- surrogate_bf(e$statistic, e$null, alternative = e$alternative, effect_prior = control$effect_prior,
                         scale = control$scale, null_model = control$null_model, prior_prob = prior_prob,
                         n_draws = control$n_draws, credible = control$credible,
-                        effect_scale = .eff_scale(control), n_eff = .eff_n(P$n_eff[j], s$n))
+                        effect_scale = .eff_scale(control), n_eff = .eff_n(P$n_eff[j], s$n), censor = cen)
       P$bf10[j] <- b$bf10; P$post_prob[j] <- b$post_prob
       if (isTRUE(b$extrapolated)) ext_bound[j] <- b$bound
-      rows[[length(rows) + 1L]] <- bf_row(key[j], b$bf10, b$post_prob, b$effect, sprintf("surrogate BF (%s)", control$effect_prior),
+      rows[[length(rows) + 1L]] <- bf_row(key[j], b$bf10, b$post_prob, b$effect,
+                                          sprintf("surrogate BF (%s)%s", control$effect_prior,
+                                                  if (isTRUE(b$censored)) ", statistic censored at 0" else ""),
                                           bound = if (isTRUE(b$extrapolated)) b$bound else NA_real_)
     }
     P$evidence <- as.character(bf_evidence(P$bf10))
@@ -821,22 +878,39 @@ print.bayes_granger <- function(x, digits = 3, ...) {
   # lag is used as it is, even where the F test run had to shorten it
   # (with lag = "first" the order is the one that the scan selected)
   if (identical(control$prior, "minnesota") && !auto) P$lag <- rep(max(1L, as.integer(lag)), nrow(P))
+  ctrl_of <- function(j) {
+    nm <- if (conditional) setdiff(names(D), c(P$cause[j], P$effect[j])) else character(0)
+    if (length(nm)) as.matrix(D[, nm, drop = FALSE]) else NULL
+  }
+  # lag = "first": the Bayes factors of the scanned orders on one sample and one null model (.scan_bf_common()), with
+  # the prior of the control; their average is the Bayes factor of "a link at one of the orders", and the order is the
+  # first one whose Bayes factor passes the threshold (otherwise the one with the largest Bayes factor)
+  first <- identical(lag, "first") && !is.null(r$by_lag)
+  scan_own <- rep(NA_integer_, nrow(P)); scan_bf <- rep(NA_real_, nrow(P))
+  if (first) for (j in seq_len(nrow(P))) {
+    K <- max(1L, sum(r$by_lag$cause == P$cause[j] & r$by_lag$effect == P$effect[j]))
+    q <- min(.own_order(D[[P$effect[j]]], max_lag), K)
+    bfc <- .scan_bf_common(D[[P$effect[j]]], D[[P$cause[j]]], ctrl_of(j), L = K, own = q, prior = control$prior,
+                           control = control, prior_prob = prior_prob)
+    if (any(is.finite(bfc))) {
+      fs <- .first_lag(seq_len(K), rep(NA_real_, K), bfc, 0.05, bf_threshold, by_bf = TRUE)
+      P$lag[j] <- fs$lag; scan_bf[j] <- fs$bf10
+    }
+    scan_own[j] <- max(K, q)
+  }
   sc <- .split_cores(nrow(P), cores)                 # pairs in parallel, or the chains of each pair
   res <- .plapply(seq_len(nrow(P)), function(j) {
-    cs <- P$cause[j]; ef <- P$effect[j]
-    ctrl_names <- if (conditional) setdiff(names(D), c(cs, ef)) else character(0)
-    cap <- .cap_lag(nrow(D), 2L + length(ctrl_names))
-    bayes_granger(D[[ef]], D[[cs]], if (length(ctrl_names)) as.matrix(D[, ctrl_names, drop = FALSE]) else NULL,
-                  lag = P$lag[j], control = control, prior_prob = prior_prob, cores = sc$inner,
-                  own = if (auto) max(P$lag[j], min(.own_order(D[[ef]], max_lag), cap)) else P$lag[j])
+    cs <- P$cause[j]; ef <- P$effect[j]; ct <- ctrl_of(j)
+    cap <- .cap_lag(nrow(D), 2L + if (is.null(ct)) 0L else ncol(ct))
+    # (with lag = "first" the posterior summaries come from the selected order on the sample of the scan)
+    bayes_granger(D[[ef]], D[[cs]], ct, lag = P$lag[j], control = control, prior_prob = prior_prob, cores = sc$inner,
+                  own = if (first && is.finite(scan_own[j])) scan_own[j] else if (auto) max(P$lag[j], min(.own_order(D[[ef]], max_lag), cap))
+                        else P$lag[j])
   }, cores = sc$outer)
   for (j in seq_len(nrow(P))) {
     b <- res[[j]]
-    if (identical(lag, "first") && !is.null(r$by_lag)) {
-      # the order was searched: the Bayes factor of the selected order divided by the number of orders scanned is a
-      # lower bound of the Bayes factor of "a link at one of the orders" (their average)
-      K <- max(1L, sum(r$by_lag$cause == P$cause[j] & r$by_lag$effect == P$effect[j]))
-      b$bf10 <- b$bf10 / K; b$post_prob <- b$bf10 * prior_prob / (b$bf10 * prior_prob + 1 - prior_prob)
+    if (first && is.finite(scan_bf[j])) {
+      b$bf10 <- scan_bf[j]; b$post_prob <- b$bf10 * prior_prob / (b$bf10 * prior_prob + 1 - prior_prob)
     }
     P$bf10[j] <- b$bf10; P$post_prob[j] <- b$post_prob
     rows[[j]] <- data.frame(pair = paste(P$cause[j], "->", P$effect[j]), bf10 = b$bf10, post_prob = b$post_prob,
@@ -852,4 +926,33 @@ print.bayes_granger <- function(x, digits = 3, ...) {
   out$settings$method <- "bayes_granger"; out$settings$bf_threshold <- bf_threshold; out$settings$prob_threshold <- prob_threshold
   out$settings$bayes <- TRUE; out$settings$prior <- control$prior; out$settings$bayes_control <- control
   out
+}
+
+# What the Bayesian quantity of a method is.  "Bayes factor": a ratio of marginal likelihoods of the data under
+# explicit priors (the regressions); "Bayes factor of the statistic": the surrogate shift model of surrogate_bf(),
+# which conditions on the test statistic and not on the data (or a normal approximation of the statistic); "evidence
+# score": a combination of probabilities or Bayes factors that is not itself a Bayes factor.  `short = TRUE` gives the
+# column of the table of the Bayesian evidence, otherwise the line of print() and summary().
+.bf_quantity <- function(method, lag = NULL, short = FALSE) {
+  first <- identical(lag, "first")
+  type <- switch(method,
+    granger = , bayes_granger = , toda_yamamoto = "Bayes factor",
+    pcmci = , dc = "Bayes factor (normal approximation)",
+    dfe = , markov = "evidence score",
+    "Bayes factor of the statistic")
+  if (short) return(type)
+  switch(method,
+    granger = , bayes_granger = , toda_yamamoto =
+      if (first) "Bayes factor of the regression data for a link at one of the scanned orders (all orders on one sample, one null model)"
+      else "Bayes factor of the regression data",
+    pcmci = "Bayes factor of the partial correlation (normal approximation of Fisher's z)",
+    dc = "Bayes factor from the posterior of the causal cases (normal approximation of the dimension estimates)",
+    dfe = "evidence score: the classifier's class probabilities reweighted by the case prior (not calibrated posterior probabilities)",
+    markov = "evidence score: the posterior probabilities of six surrogate tests combined as if they were independent",
+    df = , rf_granger = paste0("Bayes factor of the test statistic against its surrogates (shift model), not of the data; ",
+                               "a statistic that is not positive is censored at 0"),
+    ccm = "Bayes factor of the test statistic against its surrogates (shift model), not of the data; the decision also requires convergence",
+    hirata = "Bayes factor of the test statistic against its surrogates (shift model), not of the data; the decision also requires the coverage index",
+    ccdh = "Bayes factor of the test statistic against its surrogates (shift model), not of the data; the decision also requires the reconstruction index",
+    "Bayes factor of the test statistic against its surrogates (shift model), not of the data")
 }

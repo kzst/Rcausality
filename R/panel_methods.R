@@ -63,7 +63,11 @@ print.causpanel <- function(x, digits = 3, ...) {
               if (ps$decision == "both") { if (ps$use_bf) "average of the two Bayes factors" else sprintf("the smaller p value doubled, %s-adjusted over the links", x$settings$adjust) }
               else if (ps$use_bf) sprintf("the Bayes factor of the %s level", ps$decision) else sprintf("the %s-adjusted p value of the %s level", x$settings$adjust, ps$decision)))
   if (ps$decision == "both" && ps$use_bf)
-    .out("  (the average is at least half of the larger Bayes factor: evidence against a link is read from the two columns)\n")
+    .out(paste0("  (the average of the two Bayes factors is an evidence score, not a Bayes factor: the two levels use different ",
+                "models of the panel; it is at least half of the larger Bayes factor, so evidence against a link is read from the ",
+                "two columns)\n"))
+  if (ps$use_bf && identical(ps$lag_rule, "first"))
+    .out("  (first significant order: the Bayes factor is the average over the orders of Bayes factors on the sample of each order, an evidence score)\n")
   if (any(is.finite(tb$prevalence))) {
     # (a table of its own: a further column would wrap, without the names of the links, at the usual widths)
     .out("\nShare of the units with a detectable link (model-based, posterior mean [credible interval]):\n")

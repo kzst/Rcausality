@@ -36,7 +36,11 @@ the link is the event that at least one lag is included), \code{"normal"}
 (block comparison: all cause lags with the normal slab against none),
 \code{"g"} (Zellner g-prior, \code{g = scale * n} when \code{scale} is given, else
 \code{g = n}), \code{"hyper_g"} (Liang et al. 2008, parameter \code{hyper_a}) or
-\code{"bic"} (Schwarz approximation).}
+\code{"bic"} (Schwarz approximation). The Bayes factor of the hyper-g prior
+cannot fall below \code{(a - 2) / (p + a - 2)} for \code{p} lags of the cause
+(\code{1 / (p + 1)} with \code{a = 3}), however clearly the data show no link, so
+that its evidence against a link stays weak; the g prior and the BIC
+have no such bound.}
 
 \item{effect_prior}{prior of the standardised effect size \code{delta / sd0}
 of the surrogate family (\code{sd0} = standard deviation of the surrogate

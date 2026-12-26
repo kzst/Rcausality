@@ -395,6 +395,15 @@ every directed test, the details per link in `$bayes`, and a link declared
 when $BF_{10}$ exceeds `bf_threshold` (or, with
 `decision = "posterior"`, when the posterior exceeds `prob_threshold`).
 
+The variants are of three kinds, and the result names its kind
+(`settings$bf_quantity`, the column `quantity` of `$bayes`, a line of
+`print()`): a Bayes factor of the data under explicit priors (the
+regressions, and under a normal approximation `"pcmci"` and `"dc"`), a
+Bayes factor of the test statistic against its surrogates (the model-free
+methods), and an evidence score (`"markov"`, which combines six tests as if
+they were independent, and `"dfe"`, whose class probabilities come from a
+classifier).
+
 ## Granger causality as a Bayesian regression
 
 The effect is regressed on its own past, the controls and the cause's

@@ -64,8 +64,14 @@ smallest order at which the test is significant at level
 \verb{alpha / (number of orders)}, i.e. the delay after which the cause first
 helps; the reported p value is the Bonferroni-corrected minimum over the
 orders \verb{1..max_lag}; for Bayes-factor decisions the first order with
-\code{bf10 > bf_threshold}, and the reported Bayes factor is that of "a link
-at one of the orders", the average over the orders). In panels \code{"auto"}
+\code{bf10 > bf_threshold}. The reported Bayes factor is that of "a link
+at one of the orders" against "no link at any of them", with equal prior
+weights on the orders: the average of the Bayes factors of the orders,
+all computed on one sample (the time points after the largest order)
+with one null model (the own lags of the effect and the lags of the
+controls up to the largest order). In panels the average is taken over
+Bayes factors computed on the sample of each order and is an evidence
+score). In panels \code{"auto"}
 chooses the order of every link by the BIC of its pooled regression.
 \code{NULL} is \code{"auto"}, except in the time-series analysis of a \code{target}
 with a method of the Granger family, where it is \code{"first"}.
@@ -402,6 +408,27 @@ unit-information prior (\code{prior = "g"} with its default scale; columns
 \code{evidence} are filled for every directed test, the details are in
 \verb{$bayes}, and a link is declared when \code{bf10 > bf_threshold} (or, with
 \code{control$decision = "posterior"}, when \code{post_prob > prob_threshold}).
+
+The three constructions are not equally Bayesian, and the result says
+which one it holds (\code{settings$bf_quantity}, the column \code{quantity} of
+\verb{$bayes}, and a line of \code{print()} and \code{summary()}): a \emph{Bayes factor} of
+the data under explicit priors (the regressions; \code{"pcmci"} and \code{"dc"}
+under a normal approximation), a \emph{Bayes factor of the statistic} (the
+surrogate methods: it conditions on the test statistic, not on the data,
+and assumes that a link shifts the null distribution of the statistic),
+or an \emph{evidence score} (\code{"markov"}, whose six tests use the same data but
+are combined as if they were independent, and \code{"dfe"}, whose class
+probabilities come from a classifier and are not calibrated posterior
+probabilities, in particular outside its training domain of binary Markov
+chains of short memory). The side conditions of a method are part of
+its decision: for \code{"rf_granger"} and \code{"df"}, whose statistic counts only
+when it is positive, the Bayes factor is that of the statistic censored
+at zero (at most 1 for a statistic that is not positive, see the argument
+\code{censor} of \code{\link[=surrogate_bf]{surrogate_bf()}}); the convergence of \code{"ccm"} and the indices
+of \code{"hirata"} and \code{"ccdh"} concern other quantities than the tested
+statistic and enter the decision only. A Bayes factor below 1/3 is
+evidence against a link of the size that the prior of the effect
+describes, not against every link.
 }
 
 \examples{

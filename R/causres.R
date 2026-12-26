@@ -195,7 +195,8 @@ print.causres <- function(x, digits = 3, ...) {
       else sprintf("BF10 (%s) > %g", switch(if (is.null(s$prior)) "bic" else s$prior, bic = "BIC approximation",
                                             g = sprintf("Zellner g-prior, g = %s", g_txt()),
                                             hyper_g = sprintf("hyper-g prior, a = %g", if (is.null(bc)) 3 else bc$hyper_a)), s$bf_threshold),
-      "\n\n", sep = "")
+      "\n", if (isTRUE(s$bayes) && !is.null(s$bf_quantity)) paste0("  Bayesian quantity: ", s$bf_quantity, "\n") else "",
+      "\n", sep = "")
   P <- x$pairs
   # Bayes factors beyond the range of the replicates are shown as "> bound", as in the table of the Bayesian evidence
   bfs <- .fmt_bf(P$bf10)
@@ -426,6 +427,7 @@ print.summary.causres <- function(x, digits = 3, ...) {
         if (identical(s$decision, "posterior")) sprintf("   decision: posterior probability > %g", if (is.null(s$prob_threshold)) 0.5 else s$prob_threshold)
         else sprintf("   decision: BF10 > %g", s$bf_threshold)
       } else paste0("   alpha = ", s$alpha, " (", s$adjust, ")"), "\n", sep = "")
+  if (isTRUE(s$bayes) && !is.null(s$bf_quantity)) .out("BF10:   ", s$bf_quantity, "\n", sep = "")
   .out("Tests:  ", x$n_tests, if (bf_rule) "   declared links: " else "   significant links: ", x$n_sig,
       sprintf("   (density %.0f%%)\n", 100 * x$density), sep = "")
   .out("\nPair classes (x = first, y = second variable of the pair):\n")

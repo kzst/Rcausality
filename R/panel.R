@@ -148,7 +148,8 @@ panel_long <- function(..., array = NULL, units = NULL, times = NULL) {
 #'   `"both"` a link is declared when either level shows it: the smaller of
 #'   the two p values, doubled (a Bonferroni correction over the two tests),
 #'   or -- for Bayes-factor decisions -- the average of the two Bayes
-#'   factors. The two levels are sensitive to different alternatives: the
+#'   factors, an evidence score and not a Bayes factor, because the two
+#'   levels rest on different models of the panel. The two levels are sensitive to different alternatives: the
 #'   pooled test to an effect that has the same direction in most units, the
 #'   group test to an effect in some of the units, of any sign. The group
 #'   test adds the unit statistics and with them any excess that the unit
@@ -926,7 +927,8 @@ print.panel_control <- function(x, ...) {
       if (bayes && !is.null(r$null)) {
         b <- surrogate_bf(r$null$statistic, r$null$null, alternative = r$null$alternative, effect_prior = ctl$effect_prior,
                           scale = ctl$scale, null_model = ctl$null_model, prior_prob = A$prior_prob, n_draws = ctl$n_draws,
-                          credible = ctl$credible, effect_scale = .eff_scale(ctl), n_eff = .eff_n(r$row$n_eff, sum(ut$n_eff, na.rm = TRUE)))
+                          credible = ctl$credible, effect_scale = .eff_scale(ctl), n_eff = .eff_n(r$row$n_eff, sum(ut$n_eff, na.rm = TRUE)),
+                          censor = if (method %in% c("df", "rf_granger")) 0 else NULL)      # (a positive statistic only, as in rcausality())
         row$bf10 <- b$bf10
       }
       panel_rows[[length(panel_rows) + 1L]] <- data.frame(
@@ -965,7 +967,8 @@ print.panel_control <- function(x, ...) {
   pick <- function(lv) { D <- PT[PT$level == lv, ]; D[match(key, paste(D$cause, "->", D$effect)), ] }
   if (dec == "both") {
     # either level may show the link: the smaller of the two p values, doubled (Bonferroni over the two tests);
-    # Bayesian variant: the average of the two Bayes factors, the Bayes factor of "a link at one of the levels"
+    # Bayesian variant: the average of the two Bayes factors, an evidence score (the two levels rest on different models
+    # of the panel, so that the average is not the Bayes factor of "a link at one of the levels")
     G <- pick("group"); Pp <- pick("pooled"); D <- Pp
     pm <- cbind(G$p_value, Pp$p_value); bm <- cbind(G$bf10, Pp$bf10)
     D$p_value <- apply(pm, 1L, function(p) { p <- p[is.finite(p)]; if (!length(p)) NA_real_ else min(1, min(p) * length(p)) })

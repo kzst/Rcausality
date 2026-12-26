@@ -243,6 +243,27 @@
 #' `$bayes`, and a link is declared when `bf10 > bf_threshold` (or, with
 #' `control$decision = "posterior"`, when `post_prob > prob_threshold`).
 #'
+#' The three constructions are not equally Bayesian, and the result says
+#' which one it holds (`settings$bf_quantity`, the column `quantity` of
+#' `$bayes`, and a line of `print()` and `summary()`): a *Bayes factor* of
+#' the data under explicit priors (the regressions; `"pcmci"` and `"dc"`
+#' under a normal approximation), a *Bayes factor of the statistic* (the
+#' surrogate methods: it conditions on the test statistic, not on the data,
+#' and assumes that a link shifts the null distribution of the statistic),
+#' or an *evidence score* (`"markov"`, whose six tests use the same data but
+#' are combined as if they were independent, and `"dfe"`, whose class
+#' probabilities come from a classifier and are not calibrated posterior
+#' probabilities, in particular outside its training domain of binary Markov
+#' chains of short memory). The side conditions of a method are part of
+#' its decision: for `"rf_granger"` and `"df"`, whose statistic counts only
+#' when it is positive, the Bayes factor is that of the statistic censored
+#' at zero (at most 1 for a statistic that is not positive, see the argument
+#' `censor` of [surrogate_bf()]); the convergence of `"ccm"` and the indices
+#' of `"hirata"` and `"ccdh"` concern other quantities than the tested
+#' statistic and enter the decision only. A Bayes factor below 1/3 is
+#' evidence against a link of the size that the prior of the effect
+#' describes, not against every link.
+#'
 #' @param x numeric vector, matrix or data frame (the putative causes); for
 #'   panel data a data frame in long format (see `id`).
 #' @param y optional numeric vector, matrix or data frame (the putative
@@ -267,8 +288,14 @@
 #'   `alpha / (number of orders)`, i.e. the delay after which the cause first
 #'   helps; the reported p value is the Bonferroni-corrected minimum over the
 #'   orders `1..max_lag`; for Bayes-factor decisions the first order with
-#'   `bf10 > bf_threshold`, and the reported Bayes factor is that of "a link
-#'   at one of the orders", the average over the orders). In panels `"auto"`
+#'   `bf10 > bf_threshold`. The reported Bayes factor is that of "a link
+#'   at one of the orders" against "no link at any of them", with equal prior
+#'   weights on the orders: the average of the Bayes factors of the orders,
+#'   all computed on one sample (the time points after the largest order)
+#'   with one null model (the own lags of the effect and the lags of the
+#'   controls up to the largest order). In panels the average is taken over
+#'   Bayes factors computed on the sample of each order and is an evidence
+#'   score). In panels `"auto"`
 #'   chooses the order of every link by the BIC of its pooled regression.
 #'   `NULL` is `"auto"`, except in the time-series analysis of a `target`
 #'   with a method of the Granger family, where it is `"first"`.
@@ -509,6 +536,9 @@ rcausality <- function(x, y = NULL, method = "granger", bayes = FALSE, cores = g
                            "prior = \"g\" gives the exact Bayes factor of the unit-information prior that it approximates."),
                     as.integer(min(r$pairs$df2, na.rm = TRUE))), call. = FALSE)
   if (bayes) {
+    # what the Bayesian quantity is (a Bayes factor of the data, of the statistic, or an evidence score)
+    r$settings$bf_quantity <- .bf_quantity(method, A$lag)
+    if (!is.null(r$bayes) && nrow(r$bayes)) r$bayes$quantity <- .bf_quantity(method, A$lag, short = TRUE)
     # the lag-augmented regressions have closed-form Bayes factors only: any other prior falls back to the BIC one
     r$settings$prior <- if (ty_fallback) "bic" else prior
     r$settings$bayes_control <- control; r$settings$decision <- control$decision
@@ -1024,7 +1054,10 @@ rcausality <- function(x, y = NULL, method = "granger", bayes = FALSE, cores = g
     bl <- data.frame(cause = cs, effect = ef, lag = lags, statistic = vapply(scan, `[[`, 0, "statistic"),
                      p = vapply(scan, `[[`, 0, "p_value"), stringsAsFactors = FALSE)
     if (first_lag) {
-      fs <- .first_lag(lags, bl$p, vapply(scan, `[[`, 0, "bf10"), alpha, bf_threshold, by_bf = method == "bayes_granger")
+      # the Bayes factors of the orders on one sample and one null model (.scan_bf_common()): their average is the
+      # Bayes factor of "a link at one of the orders"
+      bfc <- .scan_bf_common(all[[ef]], all[[cs]], ctrl, L = max(lags), own = q, prior = prior, prior_par = prior_par)
+      fs <- .first_lag(lags, bl$p, bfc, alpha, bf_threshold, by_bf = method == "bayes_granger")
       p <- fs$lag; g <- scan[[match(p, lags)]]; g$p_value <- fs$p_value; g$bf10 <- fs$bf10
     } else {
       p <- if (is.null(fixed_lag)) select_lag(inv, max_lag, lag_criterion) else fixed_lag
