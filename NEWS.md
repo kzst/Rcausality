@@ -50,7 +50,10 @@ answers a new check of R-devel.
   six tests are combined as if they were independent; `"dfe"`, whose
   class probabilities are not calibrated posterior probabilities). The
   decision of a panel by both levels, the average of the group and the
-  pooled Bayes factor, is described as an evidence score as well.
+  pooled Bayes factor, is described as an evidence score as well. The
+  warning about series that are strongly autocorrelated for their length
+  names the Bayes factors too when `bayes = TRUE`: they rest on the same
+  replicates as the p values.
 * **Native routines.** The compiled routines are called only through their
   registered symbols, and the package now says so to R
   (`R_forceSymbols()`, in an initialisation hook of the Rcpp

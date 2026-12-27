@@ -759,7 +759,8 @@ rcausality <- function(x, y = NULL, method = "granger", bayes = FALSE, cores = g
     # level for 100 and 300 time points)
     warning(sprintf(paste0("pid: the series of %s are strongly autocorrelated for their length (the persistence measure of the shift-based ",
                            "tests, S_eff, is about %d, below the limit %d). The permutation of this test does not keep ",
-                           "the serial dependence of the cause, and its p values can then be too small. Longer series, differenced or ",
+                           "the serial dependence of the cause, and its p values can then be too small",
+                           if (isTRUE(bayes)) " and its Bayes factors too large" else "", ". Longer series, differenced or ",
                            "filtered series, or a regression-based method are advisable."),
                     if (length(lab) > 3L) sprintf("%s and %d further pairs", paste(lab[1:3], collapse = ", "), length(lab) - 3L)
                     else paste(lab, collapse = ", "), as.integer(floor(min(se[low]))), as.integer(ceiling(.seff_limit / s$alpha))), call. = FALSE)
@@ -768,12 +769,15 @@ rcausality <- function(x, y = NULL, method = "granger", bayes = FALSE, cores = g
   warning(sprintf(paste0("%s: the series of %s are strongly autocorrelated for their length: the persistence measure of the tests with ",
                          "shifted series (S_eff: the number of admissible shifts, reduced by the product of the first-order ",
                          "autocorrelations) is about %d, below the limit %d from which the tests were close to their level in ",
-                         "simulations, and the p values of %s can be too small. Longer series, differenced or filtered series%s, or a regression-based method ",
+                         "simulations, and the p values of %s can be too small%s. Longer series, differenced or filtered series%s, or a regression-based method ",
                          "(\"granger\", \"toda_yamamoto\") are advisable."),
                   s$method, if (length(lab) > 3L) sprintf("%s and %d further pairs", paste(lab[1:3], collapse = ", "), length(lab) - 3L)
                             else paste(lab, collapse = ", "),
                   as.integer(floor(min(se[low]))), as.integer(ceiling(.seff_limit / s$alpha)),
                   if (length(lab) > 1L) "these pairs" else "this pair",
+                  # (the Bayes factor of the statistic rests on the same replicates: few effectively different shifts
+                  # describe the null distribution of the statistic too narrowly for it as well)
+                  if (isTRUE(bayes)) " and their Bayes factors too large (the Bayes factor of the statistic rests on the same replicates)" else "",
                   if (s$method == "diks_panchenko") " (method_args = list(filter = \"var\"))" else ""), call. = FALSE)
   invisible(NULL)
 }
