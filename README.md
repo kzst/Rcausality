@@ -1150,6 +1150,6 @@ tigramite and ports nothing.
 
 ## Funding
 
-The development of Rcausality is supported by the National Research,
-Development and Innovation Office of Hungary (NKFIH) under the OTKA
-ADVANCED grant no. 155450.
+Project no. ADVANCED 155450 has been implemented with support provided by
+the National Research, Development and Innovation Fund, financed under the
+ADVANCED_26 OTKA funding scheme.

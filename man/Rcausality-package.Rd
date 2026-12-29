@@ -86,5 +86,10 @@ Useful links:
 \author{
 \strong{Maintainer}: Zsolt T. Kosztyán \email{kosztyan.zsolt@gtk.uni-pannon.hu} [copyright holder]
 
+Other contributors:
+\itemize{
+  \item National Research, Development and Innovation Fund (Hungary) (project no. ADVANCED 155450, ADVANCED_26 OTKA funding scheme) [funder]
+}
+
 }
 \keyword{internal}

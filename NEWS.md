@@ -59,9 +59,10 @@ answers a new check of R-devel.
   (`R_forceSymbols()`, in an initialisation hook of the Rcpp
   registration, `src/init.cpp`): the check of R-devel on CRAN reported
   "Please ensure forceSymbols = TRUE in dynlib 'Rcausality'" for 0.0.13.
-* **Funding.** The package names its funder: the National Research,
-  Development and Innovation Office of Hungary (NKFIH), OTKA ADVANCED grant
-  no. 155450 (`Authors@R`, role `"fnd"`, and the README). The description
+* **Funding.** The package names its funder: project no. ADVANCED 155450,
+  supported by the National Research, Development and Innovation Fund under
+  the ADVANCED_26 OTKA funding scheme (`Authors@R`, role `"fnd"`, and the
+  README). The description
   says which kind of Bayesian quantity the methods give.
 * **Documentation.** The help pages state that the Bayes factor of the
   hyper-g prior cannot fall below `(a - 2) / (p + a - 2)` for `p` lags of

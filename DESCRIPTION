@@ -5,8 +5,9 @@ Version: 0.0.14
 Authors@R: c(
     person("Zsolt T.", "Kosztyán", email = "kosztyan.zsolt@gtk.uni-pannon.hu",
            role = c("aut", "cre", "cph")),
-    person("National Research, Development and Innovation Office of Hungary (NKFIH)",
-           role = "fnd", comment = "OTKA ADVANCED grant no. 155450"))
+    person("National Research, Development and Innovation Fund (Hungary)",
+           role = "fnd",
+           comment = "project no. ADVANCED 155450, ADVANCED_26 OTKA funding scheme"))
 Description: A unified interface to causality detection methods for time
     series and panel data, returning one result object with print, summary
     and plot methods for two series, a data frame (all pairs), two blocks
