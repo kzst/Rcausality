@@ -482,6 +482,13 @@ Monte Carlo and MCMC sizes and the decision rule are collected in
   surrogate Bayes factors in a Bayesian decision table; `dc` and `dfe` take
   a prior over the five causal cases; `pcmci` uses a Savage-Dickey factor.
 
+The result says which kind of quantity it holds (`settings$bf_quantity`, the
+column `quantity` of `$bayes`): a Bayes factor of the data (the regressions;
+`pcmci` and `dc` under a normal approximation), a Bayes factor of the test
+statistic against its surrogates, or an evidence score (`markov`, whose six
+tests are combined as if independent, and `dfe`, whose class probabilities
+are not calibrated posterior probabilities).
+
 ```r
 rb <- rcausality(net, bayes = TRUE, seed = 1)               # spike-and-slab Granger regression
 rb$bayes                                                    # BF10, posterior probability, effect interval, ESS, R-hat per link
@@ -500,8 +507,8 @@ surrogate_bf(3.1, rnorm(200))                               # the generic Bayes 
 ```
 
 **What to look for.** In `$bayes`, `BF10` far above 1 with a posterior
-probability near 1 is a link; `BF10` below 1 is evidence for its absence (a
-p value cannot say that). The `effect` column is the posterior mean and
+probability near 1 is a link; `BF10` below 1 is evidence against a link of
+the size that the prior describes (a p value cannot say that). The `effect` column is the posterior mean and
 credible interval of the effect (Geweke's measure for the regression family,
 the shift in surrogate standard deviations for the surrogate family). For
 the sampled variants `R-hat` close to 1 means that the chains agree; raise
@@ -1140,3 +1147,9 @@ Not implemented from the papers of the methods:
 No code is ported from the authors' reference implementations; the methods
 are implemented from the papers. `pcmci()` calls the Python package
 tigramite and ports nothing.
+
+## Funding
+
+The development of Rcausality is supported by the National Research,
+Development and Innovation Office of Hungary (NKFIH) under the OTKA
+ADVANCED grant no. 155450.

@@ -4,7 +4,9 @@ Title: Causality Analysis for Time Series and Panel Data
 Version: 0.0.14
 Authors@R: c(
     person("Zsolt T.", "Kosztyán", email = "kosztyan.zsolt@gtk.uni-pannon.hu",
-           role = c("aut", "cre", "cph")))
+           role = c("aut", "cre", "cph")),
+    person("National Research, Development and Innovation Office of Hungary (NKFIH)",
+           role = "fnd", comment = "OTKA ADVANCED grant no. 155450"))
 Description: A unified interface to causality detection methods for time
     series and panel data, returning one result object with print, summary
     and plot methods for two series, a data frame (all pairs), two blocks
@@ -52,8 +54,10 @@ Description: A unified interface to causality detection methods for time
     run placebo, time-reversal and robustness analyses, produce
     causality-informed forecasts with linear, Bayesian and random-forest
     models, and run on several cores with results independent of the number
-    of cores; every method has a Bayesian variant with explicit priors and
-    Bayes-factor or posterior-probability decisions.
+    of cores; every method has a Bayesian variant, a Bayes factor of the
+    data (the regressions), a Bayes factor of the test statistic against
+    its surrogates (the model-free methods) or an evidence score, and the
+    result says which.
 License: GPL-3
 URL: https://github.com/kzst/Rcausality
 BugReports: https://github.com/kzst/Rcausality/issues
